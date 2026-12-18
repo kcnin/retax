@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>房地合一稅計算(內部用)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    background: #eef2f7;
+    color: #111827;
+    margin: 0;
+    padding: 12px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .page-wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  .top-banner {
+    background: #ffc000;
+    border: 2px solid #000;
+    border-bottom: none;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .top-banner h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    color: #000;
+    letter-spacing: 0.04em;
+  }
+  .toolbar-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .btn {
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 4px;
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    color: #fff;
+    transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn-jpg { background: #2563eb; }
+  .btn-xlsx { background: #16a34a; }
+  .btn-reset { background: #475569; }
+
+  /* 主稅額計算區 */
+  .main-calc-shell {
+    display: flex;
+    border: 2px solid #000;
+    background: #fff2cc;
+    margin-bottom: 16px;
+  }
+  .side-strip {
+    background: #ffd966;
+    border-right: 2px solid #000;
+    width: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    font-weight: 800;
+    font-size: 17px;
+    letter-spacing: 0.25em;
+    color: #000;
+    padding: 10px 4px;
+  }
+  .main-calc-body {
+    flex: 1;
+    padding: 14px 16px;
+    min-width: 0;
+  }
+
+  .eq-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .eq-row-nowrap {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+  .eq-box {
+    background: #fff;
+    border: 2px solid #000;
+    flex: 1 1 180px;
+    min-width: 150px;
+  }
+  .eq-box-head {
+    background: #fff;
+    border-bottom: 1.5px solid #000;
+    padding: 6px 8px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 800;
+    color: #000;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .eq-box-val {
+    display: flex;
+    align-items: stretch;
+    min-height: 46px;
+  }
+  .eq-code {
+    width: 44px;
+    min-width: 44px;
+    border-right: 1.5px solid #000;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    color: #000;
+  }
+  .eq-num {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 800;
+    padding: 6px 8px;
+    color: #000;
+    background: #fff;
+  }
+  .eq-num.blue-out { background: #e0f2fe; color: #0c4a6e; }
+  .eq-num.green-out { background: #dcfce7; color: #14532d; }
+
+  .eq-op {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    min-width: 34px;
+    color: #000;
+    line-height: 1;
+  }
+  .eq-op small { font-size: 13px; font-weight: 800; margin-bottom: 2px; color: #1e293b; }
+  .eq-op .sym { font-size: 30px; font-weight: 900; line-height: 0.9; }
+
+  .input-yellow {
+    background: #ffff00 !important;
+    padding: 0;
+  }
+  .input-yellow input,
+  .input-yellow select {
+    width: 100%;
+    height: 100%;
+    min-height: 36px;
+    border: none;
+    background: transparent;
+    color: #dc2626;
+    font-weight: 800;
+    font-size: 21px;
+    text-align: center;
+    font-family: inherit;
+    outline: none;
+    padding: 2px 4px;
+  }
+  .input-yellow input.text-left { text-align: left; }
+  .input-yellow select { cursor: pointer; font-size: 18px; }
+
+  .divider-line { border-top: 2px solid #000; margin: 12px 0; }
+  .sub-section-label {
+    font-weight: 800;
+    font-size: 16px;
+    color: #000;
+    margin: 8px 0 10px 0;
+  }
+  .sub-section-label label { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .sub-section-label input[type="radio"] { width: 18px; height: 18px; cursor: pointer; }
+  .paren { font-size: 62px; font-weight: 300; color: #0284c7; line-height: 1; user-select: none; }
+
+  .red-summary-wrap {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .red-spacer-left {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .red-spacer-op {
+    min-width: 34px;
+    flex: 0 0 34px;
+  }
+  .red-box-wrap {
+    flex: 0 1 412px; /* 稅率(160) + op(34) + AF(210) + gap(8) = 412, let flex grow match right side */
+    flex-grow: 1;
+    border: 2px solid #dc2626;
+    background: #fff;
+    border-radius: 3px;
+  }
+  table.red-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.red-table th {
+    background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 12.5px;
+    border: 1px solid #dc2626; padding: 5px 4px; text-align: center;
+  }
+  table.red-table td {
+    border: 1px solid #dc2626; padding: 6px 4px; text-align: center;
+    font-size: 14.5px; font-weight: 800; color: #dc2626; background: #fef2f2;
+  }
+
+  /* =========================================================
+     附表二 & 附表三：1:1 依照 Excel 17 欄等寬 (A~Q) 與 exact merge 排版
+     ========================================================= */
+  .excel-scroll {
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 16px;
+  }
+  table.excel-17 {
+    width: 100%;
+    min-width: 1080px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+    color: #000;
+    background: #d9e1f2;
+    border: 2px solid #000;
+  }
+  table.excel-17 col {
+    width: 5.88235%; /* 100% / 17 cols — 與 Excel 全部欄寬 13.0 完全一致 */
+  }
+  table.excel-17 th,
+  table.excel-17 td {
+    border: 1px solid #000;
+    padding: 4px 5px;
+    vertical-align: middle;
+    word-break: break-word;
+    line-height: 1.28;
+    text-align: center;
+  }
+  table.excel-17 .col-a {
+    background: #eef2f7;
+    border-top: none;
+    border-bottom: none;
+    border-left: none;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 4px 2px;
+  }
+  table.excel-17 .col-a-sub {
+    color: #0000cc;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  table.excel-17 .hdr {
+    font-weight: 800;
+    font-size: 12.5px;
+    background: #d9e1f2;
+  }
+  table.excel-17 .item {
+    font-weight: 700;
+    font-size: 13.5px;
+    background: #d9e1f2;
+  }
+  table.excel-17 .code {
+    font-weight: 700;
+    font-size: 13px;
+    background: #d9e1f2;
+  }
+  table.excel-17 .val-out {
+    font-weight: 800;
+    font-size: 22px;
+    color: #000;
+    background: #d9e1f2;
+    white-space: nowrap;
+  }
+  table.excel-17 .val-total {
+    font-weight: 800;
+    font-size: 22px;
+    color: #000;
+    background: #d9e1f2;
+    white-space: nowrap;
+  }
+  table.excel-17 .note-left {
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 5px 6px;
+  }
+  table.excel-17 .input-yellow input {
+    font-size: 19px;
+    min-height: 32px;
+    padding: 2px 4px;
+  }
+  table.excel-17 .inline-input {
+    width: 96px;
+    border: none;
+    border-bottom: 1.5px solid #000;
+    background: #ffff00;
+    color: #dc2626;
+    font-weight: 800;
+    font-size: 14px;
+    text-align: center;
+    font-family: inherit;
+    outline: none;
+    padding: 1px 3px;
+  }
+  table.excel-17 .sep-row td {
+    height: 14px;
+    background: #eef2f7;
+    border-left: none;
+    border-right: none;
+    padding: 0;
+  }
+  table.excel-17 .footer-note-row td {
+    background: #eef2f7;
+    border: none;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 2px 2px 2px;
+  }
+
+  
+  /* 與底圖 #d9e1f2 完全一致，無框線、無凹陷 */
+  .cell-gray {
+    background: #d9e1f2 !important;
+    color: #000 !important;
+  }
+  .cell-gray input {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #000 !important;
+    pointer-events: none;
+  }
+  .inline-input-gray {
+    width: 96px;
+    border: none !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid #000 !important;
+    background: transparent !important;
+    color: #000 !important;
+    font-weight: 700;
+    font-size: 14px;
+    text-align: center;
+    font-family: inherit;
+    outline: none;
+    padding: 1px 3px;
+    pointer-events: none;
+  }
+
+  /* 下方輔助區：發票明細與成交價區間表 */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .panel {
+    background: #fff;
+    border: 2px solid #000;
+    padding: 14px;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .panel-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #1e3a5f;
+    border-left: 4px solid #1e3a5f;
+    padding-left: 8px;
+  }
+  .btn-add {
+    background: #1e3a5f;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 14.5px;
+  }
+  .data-table th {
+    background: #1e3a5f;
+    color: #fff;
+    font-weight: 700;
+    padding: 8px 4px;
+    border: 1px solid #334155;
+    text-align: center;
+  }
+  .data-table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 4px;
+    vertical-align: middle;
+    word-break: break-word;
+  }
+  .data-table td.input-yellow input {
+    font-size: 17px;
+    min-height: 34px;
+  }
+
+  /* 發票日期：手動 YYYY/MM/DD + 日曆點選 */
+  .date-picker-wrap {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .date-picker-wrap input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font-size: 14.5px;
+    text-align: center !important;
+  }
+  .date-cal-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid #b45309;
+    border-radius: 4px;
+    background: #fef08a;
+    cursor: pointer;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .date-cal-btn input[type="date"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  tr.current-price-row td {
+    background: #dbeafe !important;
+    color: #1e3a8a !important;
+    font-weight: 800 !important;
+    border-top: 2px solid #2563eb !important;
+    border-bottom: 2px solid #2563eb !important;
+  }
+
+  .footer {
+    max-width: 1280px;
+    margin: 12px auto 8px auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    color: #94a3b8;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .footer img { height: 40px; width: auto; display: block; }
+
+  @media (max-width: 900px) {
+    .bottom-grid { grid-template-columns: 1fr; }
+    .red-summary-wrap { justify-content: flex-start; }
+    .red-spacer-left, .red-spacer-op { display: none; }
+    .red-box-wrap { width: 100%; min-width: 0; }
+  }
+  @media (max-width: 640px) {
+    body { padding: 8px; font-size: 15px; }
+    .top-banner h1 { font-size: 20px; }
+    .side-strip { display: none; }
+    .eq-box { flex: 1 1 100%; }
+    .eq-row-nowrap { flex-wrap: wrap; }
+    .eq-op { width: 100%; flex-direction: row; gap: 6px; padding: 2px 0; }
+    .paren { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="captureArea" class="page-wrap">
+
+  <div class="top-banner">
+    <h1>房地合一稅計算(內部用)</h1>
+    <div class="toolbar-btns">
+      <button class="btn btn-jpg" onclick="exportJPG()">存為 JPG</button>
+      <button class="btn btn-xlsx" onclick="exportExcel()">存為 Excel</button>
+      <button class="btn btn-reset" onclick="resetForm()">清空重填</button>
+    </div>
+  </div>
+
+  <!-- 主稅額計算區 -->
+  <div class="main-calc-shell">
+    <div class="side-strip">稅額計算方式</div>
+    <div class="main-calc-body">
+
+      <div class="eq-row">
+        <div class="eq-box">
+          <div class="eq-box-head">成交價額</div>
+          <div class="eq-box-val">
+            <div class="eq-code">AA</div>
+            <div class="eq-num input-yellow">
+              <input type="text" inputmode="numeric" class="comma-num" id="inputAA" value="9,390,000" oninput="onCommaInput(this)">
+            </div>
+          </div>
+        </div>
+        <div class="eq-op"><small>減</small><span class="sym">－</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">可減除成本<br><span style="font-size:12px;font-weight:400;">(附表二)</span></div>
+          <div class="eq-box-val">
+            <div class="eq-code">ZA</div>
+            <div class="eq-num blue-out" id="dispZA">9,077,517</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>減</small><span class="sym">－</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">可減除移轉費用<br><span style="font-size:12px;font-weight:400;">(附表三)</span></div>
+          <div class="eq-box-val">
+            <div class="eq-code">ZB</div>
+            <div class="eq-num blue-out" id="dispZB">300,000</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>等於</small><span class="sym">＝</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">交易所得額<br><span style="font-size:12px;font-weight:400;">(或損失金額)</span></div>
+          <div class="eq-box-val">
+            <div class="eq-code">GI</div>
+            <div class="eq-num blue-out" id="dispGI">12,483</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="eq-row">
+        <div class="eq-box">
+          <div class="eq-box-head">交易所得額</div>
+          <div class="eq-box-val">
+            <div class="eq-code">GI</div>
+            <div class="eq-num blue-out" id="dispGI2">12,483</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>減</small><span class="sym">－</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">前3年內交易損失金額<br><span style="font-size:12px;font-weight:400;">(附表四)</span></div>
+          <div class="eq-box-val">
+            <div class="eq-code">ZC</div>
+            <div class="eq-num input-yellow">
+              <input type="text" inputmode="numeric" class="comma-num" id="inputZC" value="0" oninput="onCommaInput(this)">
+            </div>
+          </div>
+        </div>
+        <div class="eq-op"><small>減</small><span class="sym">－</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">土地漲價總數額</div>
+          <div class="eq-box-val">
+            <div class="eq-code"></div>
+            <div class="eq-num input-yellow">
+              <input type="text" inputmode="numeric" class="comma-num" id="inputLandInc" value="0" oninput="onCommaInput(this)">
+            </div>
+          </div>
+        </div>
+        <div class="eq-op"><small>等於</small><span class="sym">＝</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">課稅所得<br><span style="font-size:12px;font-weight:400;">(若為負數請填寫"0")</span></div>
+          <div class="eq-box-val">
+            <div class="eq-code">GL</div>
+            <div class="eq-num blue-out" id="dispGL">12,483</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider-line"></div>
+
+      <div class="sub-section-label">
+        <label><input type="radio" name="taxType" value="self" onchange="recalc()"> 一、適用自住房地租稅優惠【詳說明十一】</label>
+      </div>
+      <div class="eq-row" id="selfRow" style="opacity:0.6;">
+        <div class="paren">(</div>
+        <div class="eq-box">
+          <div class="eq-box-head">課稅所得</div>
+          <div class="eq-box-val">
+            <div class="eq-code">GL</div>
+            <div class="eq-num blue-out" id="selfGL">—</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>減</small><span class="sym">－</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">自住房地免稅額</div>
+          <div class="eq-box-val">
+            <div class="eq-code">DM</div>
+            <div class="eq-num blue-out" id="selfDM">4,000,000</div>
+          </div>
+        </div>
+        <div class="paren">)</div>
+        <div class="eq-op"><small>乘</small><span class="sym">×</span></div>
+        <div class="eq-box" style="max-width:140px;">
+          <div class="eq-box-head">稅率</div>
+          <div class="eq-box-val">
+            <div class="eq-num blue-out">10%</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>等於</small><span class="sym">＝</span></div>
+        <div class="eq-box">
+          <div class="eq-box-head">應納稅額</div>
+          <div class="eq-box-val">
+            <div class="eq-code">AF</div>
+            <div class="eq-num green-out" id="selfAF">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-section-label">
+        <label><input type="radio" name="taxType" value="general" checked onchange="recalc()"> 二、不適用自住房地租稅優惠</label>
+      </div>
+      <div class="eq-row-nowrap" id="genRow">
+        <div class="eq-box" style="flex:1 1 200px;">
+          <div class="eq-box-head">課稅所得</div>
+          <div class="eq-box-val">
+            <div class="eq-code">GL</div>
+            <div class="eq-num blue-out" id="genGL">12,483</div>
+          </div>
+        </div>
+        <div class="eq-op"><small>乘</small><span class="sym">×</span></div>
+        <div class="eq-box" style="flex:0 1 160px;">
+          <div class="eq-box-head">稅率</div>
+          <div class="eq-box-val">
+            <div class="eq-num input-yellow">
+              <select id="taxRate" onchange="recalc()">
+                <option value="0.45" selected>45%</option>
+                <option value="0.35">35%</option>
+                <option value="0.20">20%</option>
+                <option value="0.15">15%</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="eq-op"><small>等於</small><span class="sym">＝</span></div>
+        <div class="eq-box" style="flex:1 1 210px; border-width:3px;">
+          <div class="eq-box-head" style="font-size:16px;">應納稅額</div>
+          <div class="eq-box-val">
+            <div class="eq-code">AF</div>
+            <div class="eq-num green-out" style="font-size:24px;" id="genAF">5,617</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="red-summary-wrap">
+        <div class="red-spacer-left"></div>
+        <div class="red-spacer-op"></div>
+        <div class="red-box-wrap">
+          <table class="red-table">
+            <tr>
+              <th>裝潢費<br><span style="font-size:11px;font-weight:400;">(增置、改良、修繕費)</span></th>
+              <th>可補金流</th>
+              <th>發票上限金額</th>
+              <th>發票費 (10~12%)</th>
+            </tr>
+            <tr>
+              <td id="redDecor">2,000,500</td>
+              <td id="redCashGap">12,483</td>
+              <td id="redInvCap">2,012,983</td>
+              <td id="redInvFee">200,050 ~ 240,060</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =========================================================
+       附表二 & 附表三：嚴格 1:1 依照 Excel 17 欄等寬 (A~Q) 與 exact merged cells
+       ========================================================= -->
+  <div class="excel-scroll">
+    <table class="excel-17">
+      <colgroup>
+        <col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col>
+      </colgroup>
+
+      <!-- Row 2 -->
+      <tr>
+        <td class="col-a">(附表二)</td>
+        <th class="hdr" rowspan="5">房屋土地取<br>得成本</th>
+        <th class="hdr" rowspan="2">項目</th>
+        <th class="hdr" colspan="3">出價取得者</th>
+        <th class="hdr" colspan="7">繼承、受贈取得(贈與日： 年 月 日)</th>
+        <th class="hdr" colspan="2">小計(ZA1)<br><span style="font-size:10.5px;font-weight:400;">(請將A1或<br>B1填於此欄)</span></th>
+        <th class="hdr" colspan="2">合計<br><span style="font-size:10.5px;font-weight:400;">(ZA=ZA1+<br>ZA2+ZA3)</span></th>
+      </tr>
+
+      <!-- Row 3 -->
+      <tr>
+        <td class="col-a col-a-sub">(買進時的費用)</td>
+        <th class="hdr" colspan="3">原始取得成本</th>
+        <th class="hdr" colspan="2" style="font-size:11.5px;">繼承或受贈時的房屋評定現值及公告土地現值(1)</th>
+        <th class="hdr" colspan="2" style="font-size:11.5px;">消費者物價指<br>數調整數(2)</th>
+        <th class="hdr" colspan="3" style="font-size:11.5px;">可減除金額(3)=(1)×(2)</th>
+        <td class="val-out" colspan="2" rowspan="4" id="dispZA1">6,900,000</td>
+        <td class="val-total" colspan="2" rowspan="11" id="dispZA_total">9,077,517</td>
+      </tr>
+
+      <!-- Row 4 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" rowspan="2">房屋<br>土地</td>
+        <td class="code">YA1</td>
+        <td class="input-yellow" colspan="2"><input type="text" inputmode="numeric" class="comma-num" id="ya1" value="6,900,000" oninput="onCommaInput(this)"></td>
+        <td class="cell-gray" colspan="2"><input type="text" id="inhVal1" value="" disabled readonly></td>
+        <td class="cell-gray" colspan="2" style="text-align:right;padding-right:8px;color:#000;font-weight:700;">%<input type="hidden" id="inhCpi1" value=""></td>
+        <td class="code">YB1</td>
+        <td class="cell-gray" colspan="2"><input type="text" id="dispYB1" value="" disabled readonly></td>
+      </tr>
+
+      <!-- Row 5 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="code">YA2</td>
+        <td class="cell-gray" colspan="2"><input type="text" id="ya2" value="" disabled readonly></td>
+        <td class="cell-gray" colspan="2"><input type="text" id="inhVal2" value="" disabled readonly></td>
+        <td class="cell-gray" colspan="2" style="text-align:right;padding-right:8px;color:#000;font-weight:700;">%<input type="hidden" id="inhCpi2" value=""></td>
+        <td class="code">YB2</td>
+        <td class="cell-gray" colspan="2"><input type="text" id="dispYB2" value="" disabled readonly></td>
+      </tr>
+
+      <!-- Row 6 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item">小計</td>
+        <td class="code">A1</td>
+        <td class="val-out" colspan="2" id="dispA1">6,900,000</td>
+        <td class="note-left" colspan="4">※依交易日所屬年月政府已公告最近臺灣地區消費者物價總指數調整</td>
+        <td class="code">B1</td>
+        <td class="val-out" colspan="2" id="dispB1" style="font-size:15px;"></td>
+      </tr>
+
+      <!-- Row 7 -->
+      <tr>
+        <td class="col-a"></td>
+        <th class="hdr" colspan="2" rowspan="5">取得房屋土地達<br>可供使用狀態前<br>支付的必要費用</th>
+        <th class="hdr" colspan="2">項目</th>
+        <th class="hdr" colspan="3">實際發生金額</th>
+        <th class="hdr" colspan="2">項目</th>
+        <th class="hdr" colspan="3">實際發生金額</th>
+        <th class="hdr" colspan="2">小計(ZA2)</th>
+      </tr>
+
+      <!-- Row 8 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">契稅</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyDeed" value="6,048" oninput="onCommaInput(this)"></td>
+        <td class="item" colspan="2">公證費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyNotary" oninput="onCommaInput(this)"></td>
+        <td class="val-out" colspan="2" rowspan="4" id="dispZA2">2,177,517</td>
+      </tr>
+
+      <!-- Row 9 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">印花稅</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyStamp" value="3,052" oninput="onCommaInput(this)"></td>
+        <td class="item" colspan="2">仲介費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyAgent" value="138,000" oninput="onCommaInput(this)"></td>
+      </tr>
+
+      <!-- Row 10 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">代書費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyScrivener" value="22,500" oninput="onCommaInput(this)"></td>
+        <td class="item" colspan="2">增置、改良、修繕費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyDecor" value="2,000,500" oninput="onCommaInput(this)"></td>
+      </tr>
+
+      <!-- Row 11 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">規費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="buyGovFee" value="7,417" oninput="onCommaInput(this)"></td>
+        <td colspan="2"></td>
+        <td colspan="3"></td>
+      </tr>
+
+      <!-- Row 12 -->
+      <tr>
+        <td class="col-a"></td>
+        <th class="hdr" colspan="2" rowspan="2" style="font-size:12px;">地方稅稽徵機關核准減除的改良土地費用</th>
+        <th class="hdr" colspan="2">項目</th>
+        <th class="hdr" colspan="3">實際發生金額</th>
+        <td class="note-left" colspan="5" rowspan="2">※請依交易土地的土地增值稅繳款書或免稅證明書「改良土地費用」欄金額抄填。</td>
+        <th class="hdr" colspan="2">小計(ZA3)</th>
+      </tr>
+
+      <!-- Row 13 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">改良土地費用</td>
+        <td class="cell-gray" colspan="3"><input type="text" id="landImprove" value="" disabled readonly></td>
+        <td class="val-out" colspan="2" id="dispZA3">0</td>
+      </tr>
+
+      <!-- Row 14: 分隔空列 -->
+      <tr class="sep-row"><td colspan="17"></td></tr>
+
+      <!-- Row 15 -->
+      <tr>
+        <td class="col-a">(附表三)</td>
+        <th class="hdr" rowspan="5">移轉<br>費用</th>
+        <th class="hdr" rowspan="3">已提示證<br>明文件</th>
+        <th class="hdr" colspan="2">項目</th>
+        <th class="hdr" colspan="3">實際發生金額</th>
+        <th class="hdr" colspan="2">項目</th>
+        <th class="hdr" colspan="3">實際發生金額</th>
+        <th class="hdr" colspan="2">小計(ZB1)</th>
+        <th class="hdr" colspan="2" rowspan="3">移轉費用(ZB)<br><span style="font-size:10.5px;font-weight:400;">(請就ZB1+ZB3、<br>ZB2+ZB3擇較高數<br>額填寫此欄)</span></th>
+      </tr>
+
+      <!-- Row 16 -->
+      <tr>
+        <td class="col-a col-a-sub">(賣出時的費用)</td>
+        <td class="item" colspan="2">代書費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="sellScrivener" value="0" oninput="onCommaInput(this)"></td>
+        <td class="item" colspan="2">規費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="sellGovFee" oninput="onCommaInput(this)"></td>
+        <td class="val-out" colspan="2" rowspan="2" id="dispZB1">0</td>
+      </tr>
+
+      <!-- Row 17 -->
+      <tr>
+        <td class="col-a"></td>
+        <td class="item" colspan="2">仲介費</td>
+        <td class="input-yellow" colspan="3"><input type="text" inputmode="numeric" class="comma-num" id="sellAgent" value="0" oninput="onCommaInput(this)"></td>
+        <td colspan="2"></td>
+        <td colspan="3"></td>
+      </tr>
+
+      <!-- Row 18-19 -->
+      <tr>
+        <td class="col-a"></td>
+        <th class="hdr" rowspan="2">未提示證<br>明文件</th>
+        <td class="note-left" colspan="7" rowspan="2">
+          可減除金額 <input type="text" inputmode="numeric" id="inputZB2" class="inline-input comma-num" value="300,000" oninput="onCommaInput(this)"> 元(ZB2)<br>
+          ※請就成交價額×3%之金額與30萬元擇低填寫
+        </td>
+        <td class="note-left" colspan="5" rowspan="2">
+          申報移轉現值超過公告土地現值之土地漲價總數額部分的土地增值稅
+          <input type="text" id="inputZB3" class="inline-input-gray" value="" disabled readonly> 元（ZB3）
+        </td>
+        <td class="val-total" colspan="2" rowspan="2" style="background:#ffff00;color:#dc2626;" id="dispZB_final">300,000</td>
+      </tr>
+      <tr>
+        <td class="col-a"></td>
+      </tr>
+
+      <!-- Row 21 -->
+      <tr class="footer-note-row">
+        <td colspan="17">※ 黃底色為可填寫區域</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- 發票明細 & 成交價區間表 -->
+  <div class="bottom-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">發票明細</h2>
+        <button class="btn-add" onclick="addInvRow()">＋ 新增發票</button>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:12%;">已開</th>
+            <th style="width:36%;">日期 (YYYY/MM/DD)</th>
+            <th style="width:34%;">金額</th>
+            <th style="width:18%;">佔比</th>
+          </tr>
+        </thead>
+        <tbody id="invBody"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2" style="background:#d9e1f2;font-weight:700;text-align:center;">已勾選發票小計</td>
+            <td id="invTotal" style="background:#e0f2fe;font-weight:800;text-align:right;padding-right:8px;">1,470,500</td>
+            <td id="invRatioSum" style="background:#e0f2fe;font-weight:800;text-align:center;">100.0%</td>
+          </tr>
+          <tr>
+            <td colspan="2" style="background:#d9e1f2;font-weight:700;text-align:center;">距離發票上限差額</td>
+            <td id="invGap" colspan="2" style="background:#dcfce7;color:#14532d;font-weight:800;text-align:right;padding-right:8px;">尚餘 542,483</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">成交價區間表</h2>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:28%;">成交價區間</th>
+            <th style="width:26%;">約繳房地合一稅</th>
+            <th style="width:46%;">稅務狀態備註</th>
+          </tr>
+        </thead>
+        <tbody id="sensBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  <img src="data:image/png;base64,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" alt="Dodo Logo">
+  <span>Designed &amp; Maintained by K. Studio</span>
+</div>
+
+<script>
+let invoices = [
+  { checked: true, date: '2025/10/06', amount: 200000 },
+  { checked: true, date: '2025/11/20', amount: 294100 },
+  { checked: true, date: '2025/11/29', amount: 294100 },
+  { checked: true, date: '2025/12/01', amount: 294100 },
+  { checked: true, date: '2026/01/05', amount: 388200 }
+];
+
+function fmt(n) {
+  return Math.round(n || 0).toLocaleString('en-US');
+}
+function parseNumStr(str) {
+  const cleaned = String(str || '').replace(/[^0-9.-]/g, '');
+  const v = parseFloat(cleaned);
+  return isNaN(v) ? 0 : v;
+}
+function num(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  return parseNumStr(el.value);
+}
+function onCommaInput(el) {
+  const raw = el.value.replace(/[^0-9]/g, '');
+  el.value = raw === '' ? '' : Number(raw).toLocaleString('en-US');
+  recalc();
+}
+
+function onInvDateText(idx, val) {
+  invoices[idx].date = val.replace(/-/g, '/');
+}
+function onInvDatePick(idx, isoVal) {
+  if (!isoVal) return;
+  const formatted = isoVal.replace(/-/g, '/');
+  invoices[idx].date = formatted;
+  const textInput = document.getElementById('invDate_' + idx);
+  if (textInput) textInput.value = formatted;
+}
+function onInvAmtInput(idx, el) {
+  const raw = el.value.replace(/[^0-9]/g, '');
+  if (raw === '') {
+    invoices[idx].amount = 0;
+    el.value = '';
+  } else {
+    const val = Number(raw);
+    invoices[idx].amount = val;
+    el.value = val.toLocaleString('en-US');
+  }
+  updateInvTotals();
+}
+
+function renderInvoices() {
+  const tbody = document.getElementById('invBody');
+  tbody.innerHTML = '';
+  invoices.forEach((row, idx) => {
+    const tr = document.createElement('tr');
+    const isoVal = (row.date || '').replace(/\//g, '-');
+    tr.innerHTML = `
+      <td style="text-align:center;"><input type="checkbox" style="width:18px;height:18px;cursor:pointer;" ${row.checked ? 'checked' : ''} onchange="invoices[${idx}].checked=this.checked; updateInvTotals();"></td>
+      <td class="input-yellow">
+        <div class="date-picker-wrap">
+          <input type="text" id="invDate_${idx}" value="${row.date}" placeholder="YYYY/MM/DD" oninput="onInvDateText(${idx}, this.value)">
+          <label class="date-cal-btn" title="點選日曆">📅<input type="date" value="${isoVal}" onchange="onInvDatePick(${idx}, this.value)"></label>
+        </div>
+      </td>
+      <td class="input-yellow">
+        <input type="text" inputmode="numeric" id="invAmt_${idx}" value="${row.amount ? fmt(row.amount) : ''}" placeholder="0" style="text-align:right;padding-right:8px;" oninput="onInvAmtInput(${idx}, this)">
+      </td>
+      <td id="invPct_${idx}" style="text-align:center;font-weight:700;background:#f8fafc;">0.0%</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  updateInvTotals();
+}
+
+function updateInvTotals() {
+  const sumChecked = invoices.reduce((s, r) => s + (r.checked ? (Number(r.amount) || 0) : 0), 0);
+  invoices.forEach((row, idx) => {
+    const pct = sumChecked > 0 && row.checked ? ((row.amount / sumChecked) * 100).toFixed(1) + '%' : '0.0%';
+    const td = document.getElementById('invPct_' + idx);
+    if (td) td.textContent = pct;
+  });
+  document.getElementById('invTotal').textContent = fmt(sumChecked);
+  document.getElementById('invRatioSum').textContent = sumChecked > 0 ? '100.0%' : '0.0%';
+  const buyDecor = num('buyDecor');
+  const gl = parseNumStr(document.getElementById('dispGL').textContent);
+  const invCap = buyDecor + gl;
+  const gap = invCap - sumChecked;
+  document.getElementById('invGap').textContent = gap >= 0 ? `尚餘 ${fmt(gap)}` : `超過上限 ${fmt(Math.abs(gap))}`;
+}
+
+function addInvRow() {
+  invoices.push({ checked: true, date: '2026/03/31', amount: 0 });
+  renderInvoices();
+}
+
+function recalc() {
+  const aa = num('inputAA');
+  const ya1 = num('ya1');
+  const ya2 = num('ya2');
+  const a1 = ya1 + ya2;
+
+  const inhVal1 = num('inhVal1');
+  const inhCpi1 = parseFloat(document.getElementById('inhCpi1').value) || 0;
+  const inhVal2 = num('inhVal2');
+  const inhCpi2 = parseFloat(document.getElementById('inhCpi2').value) || 0;
+
+  let yb1 = num('dispYB1');
+  let yb2 = num('dispYB2');
+  if (inhVal1 > 0 && inhCpi1 > 0) {
+    yb1 = Math.round(inhVal1 * (inhCpi1 / 100));
+    // disabled
+  }
+  if (inhVal2 > 0 && inhCpi2 > 0) {
+    yb2 = Math.round(inhVal2 * (inhCpi2 / 100));
+    // disabled
+  }
+  const b1 = yb1 + yb2;
+  document.getElementById('dispB1').textContent = b1 > 0 ? fmt(b1) : '';
+
+  const za1 = a1 > 0 ? a1 : b1;
+
+  const buyDeed = num('buyDeed');
+  const buyStamp = num('buyStamp');
+  const buyScrivener = num('buyScrivener');
+  const buyGovFee = num('buyGovFee');
+  const buyNotary = num('buyNotary');
+  const buyAgent = num('buyAgent');
+  const buyDecor = num('buyDecor');
+  const za2 = buyDeed + buyStamp + buyScrivener + buyGovFee + buyNotary + buyAgent + buyDecor;
+
+  const za3 = num('landImprove');
+  const za = za1 + za2 + za3;
+
+  const sellAgent = num('sellAgent');
+  const sellScrivener = num('sellScrivener');
+  const sellGovFee = num('sellGovFee');
+  const zb1 = sellAgent + sellScrivener + sellGovFee;
+  const zb2 = num('inputZB2');
+  const zb3 = num('inputZB3');
+  const zb = Math.max(zb1 + zb3, zb2 + zb3);
+
+  const gi = aa - za - zb;
+  const zc = num('inputZC');
+  const landInc = num('inputLandInc');
+  const gl = Math.max(0, gi - zc - landInc);
+
+  const taxType = document.querySelector('input[name="taxType"]:checked').value;
+  const genRate = parseFloat(document.getElementById('taxRate').value) || 0.45;
+  const genAF = Math.floor(gl * genRate);
+  const selfAF = Math.floor(Math.max(0, gl - 4000000) * 0.10);
+
+  const activeRate = taxType === 'self' ? 0.10 : genRate;
+  const activeDM = taxType === 'self' ? 4000000 : 0;
+
+  document.getElementById('selfRow').style.opacity = taxType === 'self' ? '1' : '0.6';
+  document.getElementById('genRow').style.opacity = taxType === 'general' ? '1' : '0.6';
+
+  document.getElementById('dispZA').textContent = fmt(za);
+  document.getElementById('dispZB').textContent = fmt(zb);
+  document.getElementById('dispGI').textContent = fmt(gi);
+  document.getElementById('dispGI2').textContent = fmt(gi);
+  document.getElementById('dispGL').textContent = fmt(gl);
+
+  document.getElementById('selfGL').textContent = taxType === 'self' ? fmt(gl) : '—';
+  document.getElementById('selfAF').textContent = taxType === 'self' ? fmt(selfAF) : '—';
+  document.getElementById('genGL').textContent = fmt(gl);
+  document.getElementById('genAF').textContent = fmt(genAF);
+
+  document.getElementById('dispA1').textContent = fmt(a1);
+  document.getElementById('dispZA1').textContent = fmt(za1);
+  document.getElementById('dispZA2').textContent = fmt(za2);
+  document.getElementById('dispZA3').textContent = za3 > 0 ? fmt(za3) : '';
+  document.getElementById('dispZA_total').textContent = fmt(za);
+
+  document.getElementById('dispZB1').textContent = fmt(zb1);
+  document.getElementById('dispZB_final').textContent = fmt(zb);
+
+  const invCap = buyDecor + gl;
+  document.getElementById('redDecor').textContent = fmt(buyDecor);
+  document.getElementById('redCashGap').textContent = fmt(gl);
+  document.getElementById('redInvCap').textContent = fmt(invCap);
+  document.getElementById('redInvFee').textContent = fmt(buyDecor * 0.10) + ' ~ ' + fmt(buyDecor * 0.12);
+
+  updateInvTotals();
+
+  const baseWan = Math.round(aa / 10000);
+  const sensBody = document.getElementById('sensBody');
+  sensBody.innerHTML = '';
+  for (let offset = -5; offset <= 5; offset += 1) {
+    const pWan = baseWan + offset;
+    const pVal = pWan * 10000;
+    const sGl = Math.max(0, pVal - za - zb - zc - landInc);
+    const sTax = Math.floor(Math.max(0, sGl - activeDM) * activeRate);
+    const isCurrent = (offset === 0);
+    let note = '';
+    if (sTax === 0) note = '低於扣除額，報價單需調整為需扣稅狀態';
+    else if (isCurrent) note = '目前試算成交價（±5萬參考）';
+    const tr = document.createElement('tr');
+    if (isCurrent) tr.className = 'current-price-row';
+    tr.innerHTML = `
+      <td style="text-align:center;">${pWan.toLocaleString('en-US')} 萬</td>
+      <td style="text-align:right;font-weight:700;color:${sTax===0?'#15803d':'#1e3a5f'};padding-right:8px;">${fmt(sTax)}</td>
+      <td style="font-size:12.5px;color:#334155;">${note}</td>
+    `;
+    sensBody.appendChild(tr);
+  }
+}
+
+function resetForm() {
+  if (!confirm('確定要清空重填所有欄位嗎？')) return;
+  ['inputAA','ya1','ya2','inhVal1','inhCpi1','inhVal2','inhCpi2','dispYB1','dispYB2','buyDeed','buyStamp','buyScrivener','buyGovFee','buyNotary','buyAgent','buyDecor','landImprove','sellAgent','sellScrivener','sellGovFee','inputZB3','inputZC','inputLandInc'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('inputZB2').value = '300,000';
+  invoices = [];
+  renderInvoices();
+  recalc();
+}
+
+function exportJPG() {
+  const el = document.getElementById('captureArea');
+  html2canvas(el, { scale: 2, backgroundColor: '#eef2f7' }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = '房地合一稅計算表.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.click();
+  });
+}
+
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+  const bThin = { style: 'thin', color: { rgb: '000000' } };
+  const bMed = { style: 'medium', color: { rgb: '000000' } };
+  const bRed = { style: 'medium', color: { rgb: 'DC2626' } };
+  const bAll = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+
+  const st = (bg, fg = '000000', bold = false, size = 11, align = 'center', numFmt = null, border = bAll) => {
+    const s = {
+      fill: { fgColor: { rgb: bg } },
+      font: { name: 'Microsoft JhengHei', sz: size, bold: bold, color: { rgb: fg } },
+      border: border,
+      alignment: { horizontal: align, vertical: 'center', wrapText: true }
+    };
+    if (numFmt) s.numFmt = numFmt;
+    return s;
+  };
+  const setV = (ws, addr, v, style, t = 's') => {
+    ws[addr] = { t: t, v: v, s: style };
+  };
+  const setN = (ws, addr, v, style) => {
+    ws[addr] = { t: 'n', v: v, s: style };
+  };
+  const setF = (ws, addr, f, v, style) => {
+    ws[addr] = { t: 'n', f: f, v: v, s: style };
+  };
+
+  // 讀取目前畫面數值
+  const aa = num('inputAA');
+  const zc = num('inputZC');
+  const landInc = num('inputLandInc');
+  const taxType = document.querySelector('input[name="taxType"]:checked').value;
+  const genRate = parseFloat(document.getElementById('taxRate').value) || 0.45;
+  const activeRate = taxType === 'self' ? 0.10 : genRate;
+  const activeDM = taxType === 'self' ? 4000000 : 0;
+
+  const ya1 = num('ya1'), ya2 = num('ya2'), a1 = ya1 + ya2;
+  const yb1 = num('dispYB1'), yb2 = num('dispYB2'), b1 = yb1 + yb2;
+  const za1 = a1 > 0 ? a1 : b1;
+  const buyDeed = num('buyDeed'), buyStamp = num('buyStamp'), buyScrivener = num('buyScrivener'), buyGovFee = num('buyGovFee');
+  const buyNotary = num('buyNotary'), buyAgent = num('buyAgent'), buyDecor = num('buyDecor');
+  const za2 = buyDeed + buyStamp + buyScrivener + buyGovFee + buyNotary + buyAgent + buyDecor;
+  const za3 = num('landImprove');
+  const za = za1 + za2 + za3;
+
+  const sellScrivener = num('sellScrivener'), sellAgent = num('sellAgent'), sellGovFee = num('sellGovFee');
+  const zb1 = sellScrivener + sellAgent + sellGovFee;
+  const zb2 = num('inputZB2'), zb3 = num('inputZB3');
+  const zb = Math.max(zb1 + zb3, zb2 + zb3);
+
+  const gi = aa - za - zb;
+  const gl = Math.max(0, gi - zc - landInc);
+  const genAF = Math.floor(gl * genRate);
+  const selfAF = Math.floor(Math.max(0, gl - 4000000) * 0.10);
+  const invCap = buyDecor + gl;
+
+  const ws = {};
+  const merges = [];
+  const rowHeights = {};
+
+  // 先初始化 A~Q 17 欄的預設樣式
+  const maxCols = 17; // A(0) .. Q(16)
+  ws['!cols'] = Array.from({ length: maxCols }, () => ({ wch: 13.5 }));
+
+  // Row 1: 標題列
+  rowHeights[0] = { hpt: 32 };
+  merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 16 } });
+  for (let c = 0; c <= 16; c++) {
+    setV(ws, XLSX.utils.encode_cell({ r: 0, c }), c === 0 ? '房地合一稅計算(內部用)' : '', st('FFC000', '000000', true, 16, 'left', null, { top: bMed, bottom: bMed, left: c === 0 ? bMed : bThin, right: c === 16 ? bMed : bThin }));
+  }
+
+  // Row 2-10: 主稅額計算方式（左側 B2:B10 直式黃底標題）
+  for (let r = 1; r <= 9; r++) rowHeights[r] = { hpt: r % 2 === 1 ? 26 : 30 };
+  merges.push({ s: { r: 1, c: 0 }, e: { r: 9, c: 0 } });
+  for (let r = 1; r <= 9; r++) {
+    setV(ws, XLSX.utils.encode_cell({ r, c: 0 }), r === 1 ? '稅額\n計算\n方式' : '', st('FFD966', '000000', true, 13, 'center'));
+  }
+  // 淡米黃背景填滿 B2:Q10
+  for (let r = 1; r <= 9; r++) {
+    for (let c = 1; c <= 16; c++) {
+      setV(ws, XLSX.utils.encode_cell({ r, c }), '', st('FFF2CC', '000000', false, 11, 'center', null, {}));
+    }
+  }
+
+  // 主算式第一列 (Row 2-3, index 1-2): AA - ZA - ZB = GI
+  const boxHdr = (r, c1, c2, text) => {
+    merges.push({ s: { r, c: c1 }, e: { r, c: c2 } });
+    for (let c = c1; c <= c2; c++) setV(ws, XLSX.utils.encode_cell({ r, c }), c === c1 ? text : '', st('FFFFFF', '000000', true, 11, 'center'));
+  };
+  const boxCode = (r, c, text) => setV(ws, XLSX.utils.encode_cell({ r, c }), text, st('F8FAFC', '000000', true, 11, 'center'));
+  const boxOp = (r, c, sym) => setV(ws, XLSX.utils.encode_cell({ r, c }), sym, st('FFF2CC', '000000', true, 14, 'center', null, {}));
+
+  boxHdr(1, 1, 3, '成交價額');
+  boxCode(2, 1, 'AA');
+  merges.push({ s: { r: 2, c: 2 }, e: { r: 2, c: 3 } });
+  setN(ws, 'C3', aa, st('FFFF00', 'DC2626', true, 13, 'center', '#,##0'));
+  ws['D3'] = { t: 's', v: '', s: st('FFFF00', 'DC2626', true, 13, 'center', '#,##0') };
+
+  boxOp(1, 4, '減'); boxOp(2, 4, '－');
+  boxHdr(1, 5, 7, '可減除成本(附表二)');
+  boxCode(2, 5, 'ZA');
+  merges.push({ s: { r: 2, c: 6 }, e: { r: 2, c: 7 } });
+  setF(ws, 'G3', 'P13', za, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['H3'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0') };
+
+  boxOp(1, 8, '減'); boxOp(2, 8, '－');
+  boxHdr(1, 9, 11, '可減除移轉費用(附表三)');
+  boxCode(2, 9, 'ZB');
+  merges.push({ s: { r: 2, c: 10 }, e: { r: 2, c: 11 } });
+  setF(ws, 'K3', 'P29', zb, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['L3'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0') };
+
+  boxOp(1, 12, '等於'); boxOp(2, 12, '＝');
+  boxHdr(1, 13, 16, '交易所得額(或損失金額)');
+  boxCode(2, 13, 'GI');
+  merges.push({ s: { r: 2, c: 14 }, e: { r: 2, c: 16 } });
+  setF(ws, 'O3', 'C3-G3-K3', gi, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['P3'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+  ws['Q3'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+
+  // 主算式第二列 (Row 4-5, index 3-4): GI - ZC - 土地漲價總數額 = GL
+  boxHdr(3, 1, 3, '交易所得額');
+  boxCode(4, 1, 'GI');
+  merges.push({ s: { r: 4, c: 2 }, e: { r: 4, c: 3 } });
+  setF(ws, 'C5', 'O3', gi, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['D5'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+
+  boxOp(3, 4, '減'); boxOp(4, 4, '－');
+  boxHdr(3, 5, 7, '前3年內交易損失金額(附表四)');
+  boxCode(4, 5, 'ZC');
+  merges.push({ s: { r: 4, c: 6 }, e: { r: 4, c: 7 } });
+  setN(ws, 'G5', zc, st('FFFF00', 'DC2626', true, 13, 'center', '#,##0'));
+  ws['H5'] = { t: 's', v: '', s: st('FFFF00', 'DC2626', true, 13, 'center') };
+
+  boxOp(3, 8, '減'); boxOp(4, 8, '－');
+  boxHdr(3, 9, 11, '土地漲價總數額');
+  boxCode(4, 9, '');
+  merges.push({ s: { r: 4, c: 10 }, e: { r: 4, c: 11 } });
+  setN(ws, 'K5', landInc, st('FFFF00', 'DC2626', true, 13, 'center', '#,##0'));
+  ws['L5'] = { t: 's', v: '', s: st('FFFF00', 'DC2626', true, 13, 'center') };
+
+  boxOp(3, 12, '等於'); boxOp(4, 12, '＝');
+  boxHdr(3, 13, 16, '課稅所得(若為負數請填寫"0")');
+  boxCode(4, 13, 'GL');
+  merges.push({ s: { r: 4, c: 14 }, e: { r: 4, c: 16 } });
+  setF(ws, 'O5', 'MAX(0,C5-G5-K5)', gl, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['P5'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+  ws['Q5'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+
+  // 一、適用自住房地租稅優惠 (Row 6-7, index 5-6)
+  merges.push({ s: { r: 5, c: 1 }, e: { r: 5, c: 16 } });
+  setV(ws, 'B6', (taxType === 'self' ? '☑ ' : '☐ ') + '一、適用自住房地租稅優惠【詳說明十一】 (GL － DM 4,000,000) × 10% ＝ AF', st('FFF2CC', '000000', true, 11, 'left', null, {}));
+  boxCode(6, 1, 'GL');
+  merges.push({ s: { r: 6, c: 2 }, e: { r: 6, c: 3 } });
+  setF(ws, 'C7', 'O5', gl, st('E0F2FE', '0C4A6E', true, 12, 'center', '#,##0'));
+  ws['D7'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 12, 'center') };
+  boxOp(6, 4, '－');
+  boxCode(6, 5, 'DM');
+  merges.push({ s: { r: 6, c: 6 }, e: { r: 6, c: 7 } });
+  setN(ws, 'G7', 4000000, st('E0F2FE', '0C4A6E', true, 12, 'center', '#,##0'));
+  ws['H7'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 12, 'center') };
+  boxOp(6, 8, '×');
+  merges.push({ s: { r: 6, c: 9 }, e: { r: 6, c: 11 } });
+  setN(ws, 'J7', 0.1, st('E0F2FE', '0C4A6E', true, 12, 'center', '0%'));
+  ws['K7'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 12, 'center') };
+  ws['L7'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 12, 'center') };
+  boxOp(6, 12, '＝');
+  boxCode(6, 13, 'AF');
+  merges.push({ s: { r: 6, c: 14 }, e: { r: 6, c: 16 } });
+  setF(ws, 'O7', 'INT(MAX(0,C7-G7)*J7)', selfAF, st('DCFCE7', '14532D', true, 13, 'center', '#,##0'));
+  ws['P7'] = { t: 's', v: '', s: st('DCFCE7', '14532D', true, 13, 'center') };
+  ws['Q7'] = { t: 's', v: '', s: st('DCFCE7', '14532D', true, 13, 'center') };
+
+  // 二、不適用自住房地租稅優惠 (Row 8-9, index 7-8) + 右側紅框參考區 (Row 10, index 9)
+  merges.push({ s: { r: 7, c: 1 }, e: { r: 7, c: 16 } });
+  setV(ws, 'B8', (taxType === 'general' ? '☑ ' : '☐ ') + '二、不適用自住房地租稅優惠 (GL × 稅率 ＝ AF)', st('FFF2CC', '000000', true, 11, 'left', null, {}));
+  boxCode(8, 1, 'GL');
+  merges.push({ s: { r: 8, c: 2 }, e: { r: 8, c: 4 } });
+  setF(ws, 'C9', 'O5', gl, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  ws['D9'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+  ws['E9'] = { t: 's', v: '', s: st('E0F2FE', '0C4A6E', true, 13, 'center') };
+  boxOp(8, 5, '×');
+  merges.push({ s: { r: 8, c: 6 }, e: { r: 8, c: 8 } });
+  setN(ws, 'G9', genRate, st('FFFF00', 'DC2626', true, 13, 'center', '0%'));
+  ws['H9'] = { t: 's', v: '', s: st('FFFF00', 'DC2626', true, 13, 'center') };
+  ws['I9'] = { t: 's', v: '', s: st('FFFF00', 'DC2626', true, 13, 'center') };
+  boxOp(8, 9, '＝');
+  boxCode(8, 10, 'AF');
+  merges.push({ s: { r: 8, c: 11 }, e: { r: 8, c: 16 } });
+  setF(ws, 'L9', 'INT(C9*G9)', genAF, st('DCFCE7', '14532D', true, 14, 'center', '#,##0'));
+  for (let c = 12; c <= 16; c++) ws[XLSX.utils.encode_cell({ r: 8, c })] = { t: 's', v: '', s: st('DCFCE7', '14532D', true, 14, 'center') };
+
+  // 紅色參考框 (Row 10-11, index 9-10) 對齊 G 欄(稅率)到 Q 欄(應納稅額)
+  rowHeights[9] = { hpt: 28 };
+  rowHeights[10] = { hpt: 26 };
+  const redHdrs = [
+    [6, 8, '裝潢費\n(增置、改良、修繕費)'],
+    [9, 10, '可補金流'],
+    [11, 13, '發票上限金額'],
+    [14, 16, '發票費 (10~12%)']
+  ];
+  redHdrs.forEach(([c1, c2, txt]) => {
+    merges.push({ s: { r: 9, c: c1 }, e: { r: 9, c: c2 } });
+    for (let c = c1; c <= c2; c++) {
+      setV(ws, XLSX.utils.encode_cell({ r: 9, c }), c === c1 ? txt : '', st('FEE2E2', '991B1B', true, 10, 'center', null, { top: bRed, bottom: bThin, left: bRed, right: bRed }));
+    }
+  });
+  merges.push({ s: { r: 10, c: 6 }, e: { r: 10, c: 8 } });
+  merges.push({ s: { r: 10, c: 9 }, e: { r: 10, c: 10 } });
+  merges.push({ s: { r: 10, c: 11 }, e: { r: 10, c: 13 } });
+  merges.push({ s: { r: 10, c: 14 }, e: { r: 10, c: 16 } });
+  const rValStyle = st('FEF2F2', 'DC2626', true, 12, 'center', '#,##0', { top: bThin, bottom: bRed, left: bRed, right: bRed });
+  setF(ws, 'G11', 'K21', buyDecor, rValStyle);
+  ws['H11'] = { t: 's', v: '', s: rValStyle }; ws['I11'] = { t: 's', v: '', s: rValStyle };
+  setF(ws, 'J11', 'O5', gl, rValStyle);
+  ws['K11'] = { t: 's', v: '', s: rValStyle };
+  setF(ws, 'L11', 'G11+J11', invCap, rValStyle);
+  ws['M11'] = { t: 's', v: '', s: rValStyle }; ws['N11'] = { t: 's', v: '', s: rValStyle };
+  setV(ws, 'O11', `${fmt(buyDecor * 0.10)} ~ ${fmt(buyDecor * 0.12)}`, st('FEF2F2', 'DC2626', true, 11, 'center', null, { top: bThin, bottom: bRed, left: bRed, right: bRed }));
+  ws['P11'] = { t: 's', v: '', s: rValStyle }; ws['Q11'] = { t: 's', v: '', s: rValStyle };
+
+  // Row 12 (index 11): 分隔空列
+  rowHeights[11] = { hpt: 12 };
+
+  // =========================================================
+  // 附表二 (Rows 13-24, 0-based r = 12..23)
+  // =========================================================
+  const rOff2 = 12;
+  const r2Data = [
+    ['(附表二)','房屋土地取\n得成本','項目','出價取得者','','','繼承、受贈取得(贈與日： 年 月 日)','','','','','','','小計(ZA1)\n(請將A1或\nB1填於此欄)','','合計\n(ZA=ZA1+\nZA2+ZA3)',''],
+    ['(買進時的費用)','','','原始取得成本','','','繼承或受贈時的房屋評定現值及公告土地現值(1)','','消費者物價指\n數調整數(2)','','可減除金額(3)=(1)×(2)','','',za1,'',za,''],
+    ['','','房屋\n土地','YA1',ya1,'','','','%','','YB1','','','','','',''],
+    ['','','','YA2','','','','','%','','YB2','','','','','',''],
+    ['','','小計','A1',a1,'','※依交易日所屬年月政府已公告最近臺灣地區消費者物價總指數調整','','','','B1','','','','','',''],
+    ['','取得房屋土地達\n可供使用狀態前\n支付的必要費用','','項目','','實際發生金額','','','項目','','實際發生金額','','','小計(ZA2)','','',''],
+    ['','','','契稅','',buyDeed,'','','公證費','',buyNotary,'','',za2,'','',''],
+    ['','','','印花稅','',buyStamp,'','','仲介費','',buyAgent,'','','','','',''],
+    ['','','','代書費','',buyScrivener,'','','增置、改良、修繕費','',buyDecor,'','','','','',''],
+    ['','','','規費','',buyGovFee,'','','','','','','','','','',''],
+    ['','地方稅稽徵機關核准減除的改良土地費用','','項目','','實際發生金額','','','※請依交易土地的土地增值稅繳款書或免稅證明書「改良土地費用」欄金額抄填。','','','','','小計(ZA3)','','',''],
+    ['','','','改良土地費用','','','','','','','','','',za3,'','','']
+  ];
+  r2Data.forEach((rowArr, i) => {
+    const r = rOff2 + i;
+    rowHeights[r] = { hpt: (i === 0 || i === 1 || i === 5 || i === 10) ? 24 : 28 };
+    rowArr.forEach((val, c) => {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (typeof val === 'number') setN(ws, addr, val, st('D9E1F2', '000000', true, 11, 'center', '#,##0'));
+      else setV(ws, addr, val, st(c === 0 ? 'EEF2F7' : 'D9E1F2', c === 0 && i === 1 ? '0000CC' : '000000', i <= 1 || i === 5 || i === 10 || c === 0, 10, 'center', null, c === 0 ? {} : bAll));
+    });
+  });
+
+  const m2 = [
+    [0,1,4,1],[0,2,1,2],[0,3,0,5],[0,6,0,12],[0,13,0,14],[0,15,0,16],
+    [1,3,1,5],[1,6,1,7],[1,8,1,9],[1,10,1,12],[1,13,4,14],[1,15,11,16],
+    [2,2,3,2],[2,4,2,5],[2,6,2,7],[2,8,2,9],[2,11,2,12],
+    [3,4,3,5],[3,6,3,7],[3,8,3,9],[3,11,3,12],
+    [4,4,4,5],[4,6,4,9],[4,11,4,12],
+    [5,1,9,2],[5,3,5,4],[5,5,5,7],[5,8,5,9],[5,10,5,12],[5,13,5,14],
+    [6,3,6,4],[6,5,6,7],[6,8,6,9],[6,10,6,12],[6,13,9,14],
+    [7,3,7,4],[7,5,7,7],[7,8,7,9],[7,10,7,12],
+    [8,3,8,4],[8,5,8,7],[8,8,8,9],[8,10,8,12],
+    [9,3,9,4],[9,5,9,7],[9,8,9,9],[9,10,9,12],
+    [10,1,11,2],[10,3,10,4],[10,5,10,7],[10,8,11,12],[10,13,10,14],
+    [11,3,11,4],[11,5,11,7],[11,13,11,14]
+  ];
+  m2.forEach(([r1, c1, r2, c2]) => merges.push({ s: { r: rOff2 + r1, c: c1 }, e: { r: rOff2 + r2, c: c2 } }));
+
+  const ySt = st('FFFF00', 'DC2626', true, 12, 'center', '#,##0');
+  const bOutSt = st('D9E1F2', '000000', true, 12, 'center', '#,##0');
+  const bTotSt = st('D9E1F2', '000000', true, 14, 'center', '#,##0');
+
+  // 附表二 黃底輸入 & 動態公式
+  setN(ws, 'E15', ya1, ySt);
+  setF(ws, 'E17', 'SUM(E15:E16)', a1, bOutSt);
+  setF(ws, 'N14', 'IF(E17>0,E17,L17)', za1, bOutSt);
+  setN(ws, 'F19', buyDeed, ySt);
+  setN(ws, 'F20', buyStamp, ySt);
+  setN(ws, 'F21', buyScrivener, ySt);
+  setN(ws, 'F22', buyGovFee, ySt);
+  setN(ws, 'K19', buyNotary, ySt);
+  setN(ws, 'K20', buyAgent, ySt);
+  setN(ws, 'K21', buyDecor, ySt);
+  setF(ws, 'N19', 'SUM(F19:F22)+SUM(K19:K21)', za2, bOutSt);
+  setF(ws, 'N24', 'IF(ISNUMBER(F24),F24,0)', za3, bOutSt);
+  setF(ws, 'P14', 'N14+N19+N24', za, bTotSt);
+
+  // 將主算式裡 G3 (ZA) 的公式指到 P14
+  setF(ws, 'G3', 'P14', za, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+  // 將紅框 G11 (裝潢費) 的公式指到 K21
+  setF(ws, 'G11', 'K21', buyDecor, rValStyle);
+
+  // Row 25 (index 24): 分隔空列
+  rowHeights[24] = { hpt: 12 };
+
+  // =========================================================
+  // 附表三 (Rows 26-30, 0-based r = 25..29)
+  // =========================================================
+  const rOff3 = 25;
+  const r3Data = [
+    ['(附表三)','移轉\n費用','已提示證\n明文件','項目','','實際發生金額','','','項目','','實際發生金額','','','小計(ZB1)','','移轉費用(ZB)\n(請就ZB1+ZB3、\nZB2+ZB3擇較高數\n額填寫此欄)',''],
+    ['(賣出時的費用)','','','代書費','',sellScrivener,'','','規費','',sellGovFee,'','',zb1,'','',''],
+    ['','','','仲介費','',sellAgent,'','','','','','','','','','',''],
+    ['','','未提示證\n明文件',`可減除金額   ${fmt(zb2)}    元(ZB2)\n※請就成交價額×3%之金額與30萬元擇低填寫`,'','','','','','','申報移轉現值超過公告土地現值之土地漲價總數額部分的土地增值稅      元（ZB3）','','','','',zb,''],
+    ['','','','','','','','','','','','','','','','','']
+  ];
+  r3Data.forEach((rowArr, i) => {
+    const r = rOff3 + i;
+    rowHeights[r] = { hpt: 28 };
+    rowArr.forEach((val, c) => {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (typeof val === 'number') setN(ws, addr, val, st('D9E1F2', '000000', true, 11, 'center', '#,##0'));
+      else setV(ws, addr, val, st(c === 0 ? 'EEF2F7' : 'D9E1F2', c === 0 && i === 1 ? '0000CC' : '000000', i === 0 || c === 0, 10, 'center', null, c === 0 ? {} : bAll));
+    });
+  });
+  const m3 = [
+    [0,1,4,1],[0,2,2,2],[0,3,0,4],[0,5,0,7],[0,8,0,9],[0,10,0,12],[0,13,0,14],[0,15,2,16],
+    [1,3,1,4],[1,5,1,7],[1,8,1,9],[1,10,1,12],[1,13,2,14],
+    [2,3,2,4],[2,5,2,7],[2,8,2,9],[2,10,2,12],
+    [3,2,4,2],[3,3,4,9],[3,10,4,14],[3,15,4,16]
+  ];
+  m3.forEach(([r1, c1, r2, c2]) => merges.push({ s: { r: rOff3 + r1, c: c1 }, e: { r: rOff3 + r2, c: c2 } }));
+
+  setN(ws, 'F27', sellScrivener, ySt);
+  setN(ws, 'F28', sellAgent, ySt);
+  setN(ws, 'K27', sellGovFee, ySt);
+  setF(ws, 'N27', 'SUM(F27:F28)+K27', zb1, bOutSt);
+  setN(ws, 'P29', zb, st('FFFF00', 'DC2626', true, 13, 'center', '#,##0'));
+  // 將主算式 K3 (ZB) 指到 P29
+  setF(ws, 'K3', 'P29', zb, st('E0F2FE', '0C4A6E', true, 13, 'center', '#,##0'));
+
+  // Row 31 (index 30): ※ 黃底色為可填寫區域
+  merges.push({ s: { r: 30, c: 0 }, e: { r: 30, c: 16 } });
+  setV(ws, 'A31', '※ 黃底色為可填寫區域', st('EEF2F7', '000000', true, 11, 'left', null, {}));
+
+  // =========================================================
+  // Row 33 起：並排放置「發票明細」(A~H) ＆「成交價區間表」(J~Q)
+  // =========================================================
+  const rBottom = 32; // Excel Row 33
+  merges.push({ s: { r: rBottom, c: 0 }, e: { r: rBottom, c: 7 } });
+  merges.push({ s: { r: rBottom, c: 9 }, e: { r: rBottom, c: 16 } });
+  for (let c = 0; c <= 7; c++) setV(ws, XLSX.utils.encode_cell({ r: rBottom, c }), c === 0 ? '發票明細' : '', st('1E3A5F', 'FFFFFF', true, 12, 'center'));
+  for (let c = 9; c <= 16; c++) setV(ws, XLSX.utils.encode_cell({ r: rBottom, c }), c === 9 ? '成交價區間表（每 1 萬一檔，目前成交價 ±5 萬）' : '', st('1E3A5F', 'FFFFFF', true, 12, 'center'));
+  rowHeights[rBottom] = { hpt: 24 };
+
+  // 表頭
+  const hdrInv = [[0,0,'已開'],[1,3,'日期 (YYYY/MM/DD)'],[4,6,'金額'],[7,7,'佔比']];
+  hdrInv.forEach(([c1, c2, txt]) => {
+    if (c2 > c1) merges.push({ s: { r: rBottom + 1, c: c1 }, e: { r: rBottom + 1, c: c2 } });
+    for (let c = c1; c <= c2; c++) setV(ws, XLSX.utils.encode_cell({ r: rBottom + 1, c }), c === c1 ? txt : '', st('334155', 'FFFFFF', true, 11, 'center'));
+  });
+  const hdrSens = [[9,11,'成交價'],[12,13,'約繳房地合一稅'],[14,16,'稅務狀態備註']];
+  hdrSens.forEach(([c1, c2, txt]) => {
+    merges.push({ s: { r: rBottom + 1, c: c1 }, e: { r: rBottom + 1, c: c2 } });
+    for (let c = c1; c <= c2; c++) setV(ws, XLSX.utils.encode_cell({ r: rBottom + 1, c }), c === c1 ? txt : '', st('334155', 'FFFFFF', true, 11, 'center'));
+  });
+  rowHeights[rBottom + 1] = { hpt: 22 };
+
+  // 發票明細資料列
+  const sumChecked = invoices.reduce((s, r) => s + (r.checked ? (Number(r.amount) || 0) : 0), 0);
+  const invStartRow = rBottom + 2; // 0-based -> Excel Row invStartRow + 1
+  const invTotExcelRow = invStartRow + invoices.length + 1;
+  invoices.forEach((inv, idx) => {
+    const r = invStartRow + idx;
+    const er = r + 1;
+    rowHeights[r] = { hpt: 22 };
+    merges.push({ s: { r, c: 1 }, e: { r, c: 3 } });
+    merges.push({ s: { r, c: 4 }, e: { r, c: 6 } });
+    setV(ws, XLSX.utils.encode_cell({ r, c: 0 }), inv.checked ? 'V' : '', st('FFFFFF', '000000', true, 11, 'center'));
+    setV(ws, XLSX.utils.encode_cell({ r, c: 1 }), inv.date, st('FFFF00', 'DC2626', true, 11, 'center'));
+    setN(ws, XLSX.utils.encode_cell({ r, c: 4 }), Number(inv.amount) || 0, st('FFFF00', 'DC2626', true, 11, 'right', '#,##0'));
+    setF(ws, XLSX.utils.encode_cell({ r, c: 7 }), `IF(AND(A${er}="V",E$${invTotExcelRow}>0),E${er}/E$${invTotExcelRow},0)`, sumChecked > 0 && inv.checked ? inv.amount / sumChecked : 0, st('F8FAFC', '000000', true, 11, 'center', '0.0%'));
+  });
+  // 發票小計與差額列
+  const rInvTot = invStartRow + invoices.length;
+  rowHeights[rInvTot] = { hpt: 24 };
+  merges.push({ s: { r: rInvTot, c: 0 }, e: { r: rInvTot, c: 3 } });
+  merges.push({ s: { r: rInvTot, c: 4 }, e: { r: rInvTot, c: 6 } });
+  setV(ws, XLSX.utils.encode_cell({ r: rInvTot, c: 0 }), '已勾選發票小計', st('D9E1F2', '000000', true, 11, 'center'));
+  setF(ws, XLSX.utils.encode_cell({ r: rInvTot, c: 4 }), invoices.length > 0 ? `SUMIF(A${invStartRow+1}:A${rInvTot},"V",E${invStartRow+1}:E${rInvTot})` : '0', sumChecked, st('E0F2FE', '0C4A6E', true, 12, 'right', '#,##0'));
+  setF(ws, XLSX.utils.encode_cell({ r: rInvTot, c: 7 }), invoices.length > 0 ? `SUM(H${invStartRow+1}:H${rInvTot})` : '0', sumChecked > 0 ? 1 : 0, st('E0F2FE', '0C4A6E', true, 11, 'center', '0.0%'));
+
+  const rInvGap = rInvTot + 1;
+  rowHeights[rInvGap] = { hpt: 24 };
+  merges.push({ s: { r: rInvGap, c: 0 }, e: { r: rInvGap, c: 3 } });
+  merges.push({ s: { r: rInvGap, c: 4 }, e: { r: rInvGap, c: 7 } });
+  setV(ws, XLSX.utils.encode_cell({ r: rInvGap, c: 0 }), '距離發票上限差額', st('D9E1F2', '000000', true, 11, 'center'));
+  setF(ws, XLSX.utils.encode_cell({ r: rInvGap, c: 4 }), `L11-E${rInvTot+1}`, invCap - sumChecked, st('DCFCE7', '14532D', true, 12, 'right', '#,##0'));
+
+  // 成交價區間表資料列（±10萬，每 1萬 一列，共 21 列）
+  const baseWan = Math.round(aa / 10000);
+  for (let i = 0; i <= 10; i++) {
+    const offset = i - 5;
+    const pWan = baseWan + offset;
+    const pVal = pWan * 10000;
+    const sGl = Math.max(0, pVal - za - zb - zc - landInc);
+    const sTax = Math.floor(Math.max(0, sGl - activeDM) * activeRate);
+    const r = rBottom + 2 + i;
+    const er = r + 1;
+    if (!rowHeights[r]) rowHeights[r] = { hpt: 21 };
+    const isCur = (offset === 0);
+    const bg = isCur ? 'DBEAFE' : 'FFFFFF';
+    const fg = isCur ? '1E3A8A' : '000000';
+    merges.push({ s: { r, c: 9 }, e: { r, c: 11 } });
+    merges.push({ s: { r, c: 12 }, e: { r, c: 13 } });
+    merges.push({ s: { r, c: 14 }, e: { r, c: 16 } });
+    setN(ws, XLSX.utils.encode_cell({ r, c: 9 }), pVal, st(bg, fg, isCur, 11, 'center', '#,##0'));
+    setF(ws, XLSX.utils.encode_cell({ r, c: 12 }), `INT(MAX(0,J${er}-G$3-K$3-G$5-K$5-${activeDM})*${activeRate})`, sTax, st(bg, sTax === 0 ? '15803D' : fg, true, 11, 'right', '#,##0'));
+    setV(ws, XLSX.utils.encode_cell({ r, c: 14 }), sTax === 0 ? '低於扣除額，報價單需調整為需扣稅狀態' : (isCur ? '目前試算成交價（±5萬參考）' : ''), st(bg, fg, isCur, 10, 'left'));
+  }
+
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rInvGap, rBottom + 12), c: 16 } });
+  ws['!merges'] = merges;
+  ws['!rows'] = Object.keys(rowHeights).reduce((arr, k) => { arr[Number(k)] = rowHeights[k]; return arr; }, []);
+
+  XLSX.utils.book_append_sheet(wb, ws, '房地合一稅完整表');
+  XLSX.writeFile(wb, '房地合一稅計算表(全表含公式與樣式).xlsx');
+}
+
+renderInvoices();
+recalc();
+</script>
+</body>
+</html>
